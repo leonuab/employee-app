@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Employee Management</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 850px; margin: 30px auto; padding: 0 16px; }
+        label { display: block; margin-top: 12px; }
+        input { padding: 7px; width: 240px; max-width: 95%; }
+        button { padding: 9px 14px; margin: 12px 5px 0 0; cursor: pointer; }
+        table { border-collapse: collapse; width: 100%; margin-top: 15px; }
+        th, td { border: 1px solid #ccc; padding: 9px; text-align: left; }
+        th { background: #eee; }
+        #status { min-height: 1.5em; }
+        pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f5f5f5; padding: 10px; }
+    </style>
+</head>
+<body>
+    <h1>Employee Management</h1>
+
+    <label for="id">Employee ID</label>
+    <input type="number" id="id" min="1">
+
+    <label for="name">Name</label>
+    <input type="text" id="name">
+
+    <label for="department">Department</label>
+    <input type="text" id="department">
+
+    <label for="salary">Salary</label>
+    <input type="number" id="salary" min="0" step="0.01">
+
+    <div>
+        <button onclick="getAll()">Get All Employees</button>
+        <button onclick="getOne()">Get Employee</button>
+        <button onclick="addEmployee()">Add Employee</button>
+        <button onclick="updateEmployee()">Update Employee</button>
+        <button onclick="deleteEmployee()">Delete Employee</button>
+    </div>
+
+    <h2>Server Response</h2>
+    <p id="status" role="status">Select an operation.</p>
+
+    <table>
+        <thead>
+            <tr><th>ID</th><th>Name</th><th>Department</th><th>Salary ($)</th></tr>
+        </thead>
+        <tbody id="employees"></tbody>
+    </table>
+    <pre id="result"></pre>
+
+    <script>
+        // Read the employee ID from the form.
+        function employeeId() {
+            let id = Number(document.getElementById("id").value);
+            if (!Number.isInteger(id) || id <= 0) {
+                document.getElementById("status").textContent =
+                    "Enter a positive integer employee ID.";
+                return null;
+            }
+            return id;
+        }
+
+        // Read the employee information from the form.
+        function readEmployee() {
+            let id = employeeId();
+            let salary = document.getElementById("salary").value;
+
+            if (id === null) {
+                return null;
+            }
+            if (salary.trim() === "") {
+                document.getElementById("status").textContent = "Enter a salary.";
+                return null;
+            }
+
+            return {
+                id: id,
+                name: document.getElementById("name").value,
+                department: document.getElementById("department").value,
+                salary: Number(salary)
+            };
+        }
+
+        // Display employee records in the HTML table.
+        function showEmployees(records) {
+            let table = document.getElementById("employees");
+            table.textContent = "";
+
+            for (let i = 0; i < records.length; i++) {
+                let row = table.insertRow();
+                row.insertCell().textContent = records[i].id;
+                row.insertCell().textContent = records[i].name;
+                row.insertCell().textContent = records[i].department;
+                row.insertCell().textContent = records[i].salary;
+            }
+        }
+
+        // Send an HTTP request and display the result.
+        async function sendRequest(method, url, employee) {
+            let options = { method: method };
+
+            if (employee !== undefined) {
+                options.headers = { "Content-Type": "application/json" };
+                options.body = JSON.stringify(employee);
+            }
+
+            let status = document.getElementById("status");
+            let result = document.getElementById("result");
+            status.textContent = "Sending request...";
+            result.textContent = "";
+            showEmployees([]);
+
+            try {
+                let response = await fetch(url, options);
+
+                status.textContent = response.status + " " + response.statusText;
+
+                // A successful DELETE has no response body.
+                if (response.status === 204) {
+                    result.textContent = "Employee deleted.";
+                    return;
+                }
+
+                let data = await response.json();
+
+                result.textContent = JSON.stringify(data, null, 2);
+
+                if (response.ok) {
+                    if (Array.isArray(data)) {
+                        showEmployees(data);
+                    } else {
+                        showEmployees([data]);
+                    }
+                }
+            } catch (error) {
+                status.textContent = "Request failed: " + error.message;
+            }
+        }
+
+        // GET /employee
+        function getAll() {
+            sendRequest("GET", "/employee");
+        }
+
+        // GET /employee/:id
+        function getOne() {
+            let id = employeeId();
+            if (id !== null) {
+                sendRequest("GET", "/employee/" + id);
+            }
+        }
+
+        // POST /employee
+        function addEmployee() {
+            let employee = readEmployee();
+            if (employee !== null) {
+                sendRequest("POST", "/employee", employee);
+            }
+        }
+
+        // PUT /employee/:id
+        function updateEmployee() {
+            let employee = readEmployee();
+            if (employee !== null) {
+                sendRequest("PUT", "/employee/" + employee.id, employee);
+            }
+        }
+
+        // DELETE /employee/:id
+        function deleteEmployee() {
+            let id = employeeId();
+            if (id !== null) {
+                sendRequest("DELETE", "/employee/" + id);
+            }
+        }
+    </script>
+</body>
+</html>
